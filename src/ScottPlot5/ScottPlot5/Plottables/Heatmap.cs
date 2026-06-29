@@ -2,6 +2,8 @@ namespace ScottPlot.Plottables;
 
 public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
 {
+    const double DefaultCellSize = 1;
+
     /// <summary>
     /// Data values for the heatmap.
     /// <see cref="Update"/> must be called after changing this array or editing its values.
@@ -66,13 +68,32 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
             }
 
             CoordinateRect rect = value.Value;
-            double cellWidth = rect.Width / Intensities.GetLength(1);
-            double cellHeight = rect.Height / Intensities.GetLength(0);
+            if (HasNoCells)
+            {
+                Extent = rect;
+                return;
+            }
+
+            double cellWidth = rect.Width / Width;
+            double cellHeight = rect.Height / Height;
+            double left = Width == 1
+                ? rect.Left + Math.Abs(cellWidth) * CellAlignment.HorizontalFraction()
+                : rect.Left + cellWidth / 2;
+            double right = Width == 1
+                ? rect.Right + Math.Abs(cellWidth) * CellAlignment.HorizontalFraction()
+                : rect.Right - cellWidth / 2;
+            double bottom = Height == 1
+                ? rect.Bottom + Math.Abs(cellHeight) * CellAlignment.VerticalFraction()
+                : rect.Bottom + cellHeight / 2;
+            double top = Height == 1
+                ? rect.Top + Math.Abs(cellHeight) * CellAlignment.VerticalFraction()
+                : rect.Top - cellHeight / 2;
+
             Extent = new(
-                rect.Left + cellWidth / 2,
-                rect.Right - cellWidth / 2,
-                rect.Bottom + cellHeight / 2,
-                rect.Top - cellHeight / 2);
+                left,
+                right,
+                bottom,
+                top);
         }
     }
 
@@ -137,6 +158,9 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
     /// </summary>
     public CoordinateRect GetAlignedExtent()
     {
+        if (HasNoCells)
+            return CoordinateRect.Empty;
+
         double xOffset = Math.Abs(CellWidth) * CellAlignment.HorizontalFraction();
         double yOffset = Math.Abs(CellHeight) * CellAlignment.VerticalFraction();
         Coordinates cellOffset = new(-xOffset, -yOffset);
@@ -154,21 +178,44 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
         {
             var extent = Extent.Value;
             //user will provide the extends to the data. The image will be one cell wider and taller so we need to add that on (it is being added on in teh default case).
-            double cellwidth = extent.Width / (Intensities.GetLength(1) - 1);
-            double cellheight = extent.Height / (Intensities.GetLength(0) - 1);
-            if (extent.Left < extent.Right) extent.Right += cellwidth;
-            if (extent.Left > extent.Right) extent.Left -= cellwidth; //cellwidth will be negative if extent is flipped
-            if (extent.Bottom < extent.Top) extent.Top += cellheight;
-            if (extent.Bottom > extent.Top) extent.Bottom -= cellheight; //cellheight will be negative if extent is inverted
+            double cellwidth = GetCellSize(extent.Left, extent.Right, Width);
+            double cellheight = GetCellSize(extent.Bottom, extent.Top, Height);
+            extent.Right = GetUnalignedEnd(extent.Left, extent.Right, Width, cellwidth);
+            extent.Top = GetUnalignedEnd(extent.Bottom, extent.Top, Height, cellheight);
 
             return extent;
         }
 
         return new CoordinateRect(
             left: 0,
-            right: Intensities.GetLength(1),
+            right: Width,
             bottom: 0,
-            top: Intensities.GetLength(0));
+            top: Height);
+    }
+
+    private static double GetCellSize(double start, double end, int cellCount)
+    {
+        if (cellCount <= 0)
+            return 0;
+
+        if (cellCount == 1)
+        {
+            double cellSize = end - start;
+            return cellSize == 0 ? DefaultCellSize : cellSize;
+        }
+
+        return (end - start) / (cellCount - 1);
+    }
+
+    private static double GetUnalignedEnd(double start, double end, int cellCount, double cellSize)
+    {
+        if (cellCount <= 0)
+            return start;
+
+        if (cellCount == 1)
+            return start + cellSize;
+
+        return end + cellSize;
     }
 
     /// <summary>
@@ -178,13 +225,13 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
     {
         get
         {
-            return GetExtentOrDefault().Width / Intensities.GetLength(1);
+            return Width == 0 ? 0 : GetExtentOrDefault().Width / Width;
         }
         set
         {
             var rect = GetExtentOrDefault();
             double left = rect.Left;
-            double right = rect.Left + value * Intensities.GetLength(1);
+            double right = rect.Left + value * Width;
             double bottom = rect.Bottom;
             double top = rect.Top;
             Extent = new(left, right, bottom, top);
@@ -198,7 +245,7 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
     {
         get
         {
-            return GetExtentOrDefault().Height / Intensities.GetLength(0);
+            return Height == 0 ? 0 : GetExtentOrDefault().Height / Height;
         }
         set
         {
@@ -206,7 +253,7 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
             double left = rect.Left;
             double right = rect.Right;
             double bottom = rect.Bottom;
-            double top = rect.Bottom + value * Intensities.GetLength(0);
+            double top = rect.Bottom + value * Height;
             Extent = new(left, right, bottom, top);
         }
     }
@@ -273,10 +320,17 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
     /// </summary>
     int Width => Intensities.GetLength(1);
 
+    bool HasNoCells => Height == 0 || Width == 0;
+
     /// <summary>
     /// Generated and stored when <see cref="Update"/> is called
     /// </summary>
-    private uint[] CellColors = null!;
+    private Color[] CellColors = null!;
+
+    /// <summary>
+    /// Generated and stored when <see cref="Update"/> is called
+    /// </summary>
+    private uint[] PremultipliedCellColors = null!;
 
     /// <summary>
     /// Generated and stored when calling <see cref="Render"/>,
@@ -299,17 +353,15 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
     /// scaled according to the heatmap setting,
     /// and in the order necessary to create a bitmap.
     /// </summary>
-    private uint[] GetArgbValues()
+    private Color[] GetCellColors()
     {
-        Range range = GetRange();
-        uint[] argb = new uint[Intensities.Length];
+        Range range = ManualRange ?? DataRange;
+        Color[] colors = new Color[Intensities.Length];
 
         // the XOR here disables flipping when the flip property and the extent is inverted.
         CoordinateRect rect = GetExtentOrDefault();
         bool FlipY = FlipVertically ^ rect.IsInvertedY;
         bool FlipX = FlipHorizontally ^ rect.IsInvertedX;
-
-        uint nanCellArgb = NaNCellColor.PremultipliedARGB;
 
         for (int y = 0; y < Height; y++)
         {
@@ -321,7 +373,7 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
                 // Make NaN cells transparent
                 if (double.IsNaN(Intensities[y, xIndex]))
                 {
-                    argb[rowOffset + x] = nanCellArgb;
+                    colors[rowOffset + x] = NaNCellColor;
                     continue;
                 }
 
@@ -333,11 +385,11 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
                 if (Opacity != 1)
                     cellColor = cellColor.WithAlpha((byte)(cellColor.Alpha * Opacity));
 
-                argb[rowOffset + x] = cellColor.PremultipliedARGB;
+                colors[rowOffset + x] = cellColor;
             }
         }
 
-        return argb;
+        return colors;
     }
 
     /// <summary>
@@ -345,14 +397,40 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
     /// </summary>
     public void Update()
     {
-        DataRange = Range.GetRange(Intensities);
-        CellColors = GetArgbValues();
+        DataRange = GetDataRangeOrDefault();
+        CellColors = GetCellColors();
+        PremultipliedCellColors = CellColors.Select(x => x.PremultipliedARGB).ToArray();
         Bitmap?.Dispose();
         Bitmap = null;
     }
 
+    private Range GetDataRangeOrDefault()
+    {
+        if (HasNoCells)
+            return new Range(0, 1);
+
+        double min = double.PositiveInfinity;
+        double max = double.NegativeInfinity;
+
+        foreach (double value in Intensities)
+        {
+            if (double.IsNaN(value))
+                continue;
+
+            min = Math.Min(min, value);
+            max = Math.Max(max, value);
+        }
+
+        return NumericConversion.AreReal(min, max)
+            ? new Range(min, max)
+            : new Range(0, 1);
+    }
+
     public AxisLimits GetAxisLimits()
     {
+        if (HasNoCells)
+            return AxisLimits.NoLimits;
+
         return new(GetAlignedExtent());
     }
 
@@ -361,13 +439,23 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
     /// </summary>
     public (int x, int y) GetIndexes(Coordinates coordinates)
     {
+        if (HasNoCells)
+            return (-1, -1);
+
         CoordinateRect rect = GetAlignedExtent();
 
         double distanceFromLeft = coordinates.X - rect.Left;
-        int xIndex = (int)(distanceFromLeft / CellWidth);
+        int xIndex = (int)Math.Floor(distanceFromLeft / CellWidth);
 
         double distanceFromTop = rect.Top - coordinates.Y;
-        int yIndex = (int)(distanceFromTop / CellHeight);
+        int yIndex = (int)Math.Floor(distanceFromTop / CellHeight);
+
+        CoordinateRect unalignedExtent = GetExtentOrDefault();
+        if (FlipHorizontally ^ unalignedExtent.IsInvertedX)
+            xIndex = Width - 1 - xIndex;
+
+        if (FlipVertically ^ unalignedExtent.IsInvertedY)
+            yIndex = Height - 1 - yIndex;
 
         return (xIndex, yIndex);
     }
@@ -385,12 +473,21 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
 
         (int xIndex, int yIndex) = GetIndexes(coordinates);
 
+        if (xIndex < 0 || xIndex >= Width || yIndex < 0 || yIndex >= Height)
+            return double.NaN;
+
         return Intensities[yIndex, xIndex];
     }
 
     public IEnumerable<LegendItem> LegendItems => Enumerable.Empty<LegendItem>();
 
-    public Range GetRange() => ManualRange ?? DataRange;
+    public Range GetRange()
+    {
+        if (CellColors is null)
+            Update();
+
+        return ManualRange ?? DataRange;
+    }
 
     /// <summary>
     /// Range of values spanned by the data the last time it was updated
@@ -414,6 +511,9 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
 
     public virtual void Render(RenderPack rp)
     {
+        if (HasNoCells)
+            return;
+
         if (CellColors is null)
         {
             // Updating is required before rendering to update colors, generate bitmap, etc.
@@ -441,7 +541,7 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
         {
             public void Render(RenderPack rp, Heatmap hm)
             {
-                hm.Bitmap ??= Drawing.BitmapFromArgbs(hm.CellColors, hm.Width, hm.Height);
+                hm.Bitmap ??= Drawing.BitmapFromArgbs(hm.PremultipliedCellColors, hm.Width, hm.Height);
 
                 // disable anti-aliasing for crisp edges
                 rp.Paint.IsAntialias = hm.Smooth;
@@ -477,7 +577,7 @@ public class Heatmap(double[,] intensities) : IPlottable, IHasColorAxis
                             rect.Left + offsetX + hm.CellWidth,
                             rect.Bottom + offsetY,
                             rect.Bottom + offsetY + hm.CellHeight));
-                        FillStyle.Color = Color.FromARGB(hm.CellColors[h * hm.Width + w]);
+                        FillStyle.Color = hm.CellColors[h * hm.Width + w];
                         Drawing.FillRectangle(rp.Canvas, cellRect, rp.Paint, FillStyle);
                     }
                 }
