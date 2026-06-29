@@ -14,6 +14,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\ScottPlot5\ScottPlot.csproj" />
+        <ProjectReference Include="..\ScottPlot5 Controls\ScottPlot.Avalonia\ScottPlot.Avalonia.csproj" />
         <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
         <PackageReference Include="BenchmarkDotNet.Diagnostics.Windows" Version="0.15.8" />
     </ItemGroup>

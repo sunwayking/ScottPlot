@@ -225,12 +225,17 @@ public class Plot : IDisposable
     public InteractiveHandle? GetInteractiveHandle(float xPixel, float yPixel, float radius = 10, IXAxis? xAxis = null, IYAxis? yAxis = null)
     {
         CoordinateRect rect = GetCoordinateRect(xPixel, yPixel, radius, xAxis, yAxis);
-        foreach (var p in PlottableList.OfType<IHasInteractiveHandles>().Reverse())
+
+        for (int i = PlottableList.Count - 1; i >= 0; i--)
         {
+            if (PlottableList[i] is not IHasInteractiveHandles p)
+                continue;
+
             InteractiveHandle? handle = p.GetHandle(rect);
             if (handle is not null)
                 return handle;
         }
+
         return null;
     }
 

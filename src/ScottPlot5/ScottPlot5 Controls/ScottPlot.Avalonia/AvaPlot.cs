@@ -9,6 +9,7 @@ using SkiaSharp;
 
 using Controls = Avalonia.Controls;
 using Avalonia.Interactivity;
+using System.Threading;
 
 namespace ScottPlot.Avalonia;
 
@@ -28,6 +29,9 @@ public class AvaPlot : Controls.Control, IPlotControl
 
     public float DisplayScale { get; set; }
 
+    private int RefreshQueued = 0;
+    private long RenderVersion = 0;
+
     public AvaPlot()
     {
         Plot = new() { PlotControl = this };
@@ -43,15 +47,23 @@ public class AvaPlot : Controls.Control, IPlotControl
     private class CustomDrawOp : ICustomDrawOperation
     {
         private readonly IMultiplot Multiplot;
+        private readonly long RenderVersion;
 
         public Rect Bounds { get; }
         public bool HitTest(Point p) => true;
-        public bool Equals(ICustomDrawOperation? other) => false;
+        public bool Equals(ICustomDrawOperation? other)
+        {
+            return other is CustomDrawOp op
+                && op.Bounds == Bounds
+                && ReferenceEquals(op.Multiplot, Multiplot)
+                && op.RenderVersion == RenderVersion;
+        }
 
-        public CustomDrawOp(Rect bounds, IMultiplot multiplot)
+        public CustomDrawOp(Rect bounds, IMultiplot multiplot, long renderVersion)
         {
             Multiplot = multiplot;
             Bounds = bounds;
+            RenderVersion = renderVersion;
         }
 
         public void Dispose()
@@ -76,7 +88,7 @@ public class AvaPlot : Controls.Control, IPlotControl
     public override void Render(DrawingContext context)
     {
         Rect controlBounds = new(Bounds.Size);
-        CustomDrawOp customDrawOp = new(controlBounds, Multiplot);
+        CustomDrawOp customDrawOp = new(controlBounds, Multiplot, Interlocked.Read(ref RenderVersion));
         context.Custom(customDrawOp);
     }
 
@@ -96,7 +108,22 @@ public class AvaPlot : Controls.Control, IPlotControl
 
     public void Refresh()
     {
-        Dispatcher.UIThread.InvokeAsync(InvalidateVisual, DispatcherPriority.Background);
+        if (Interlocked.Exchange(ref RefreshQueued, 1) == 1)
+            return;
+
+        Interlocked.Increment(ref RenderVersion);
+
+        Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            try
+            {
+                InvalidateVisual();
+            }
+            finally
+            {
+                Interlocked.Exchange(ref RefreshQueued, 0);
+            }
+        }, DispatcherPriority.Background);
     }
 
     public void ShowContextMenu(Pixel position)
