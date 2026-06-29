@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFrameworks>net462;net8.0-windows;net10.0-windows</TargetFrameworks>
+        <TargetFrameworks>net462;net8.0-windows10.0.19041.0;net10.0-windows10.0.19041.0</TargetFrameworks>
         <Nullable>enable</Nullable>
         <UseWPF>true</UseWPF>
         <ImplicitUsings>disable</ImplicitUsings>
@@ -35,6 +35,9 @@
         <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
         <SignAssembly>True</SignAssembly>
         <AssemblyOriginatorKeyFile>../../Key.snk</AssemblyOriginatorKeyFile>
+        <OpenTKGLWpfControlVersion>4.2.3</OpenTKGLWpfControlVersion>
+        <SkiaSharpViewsWPFVersion>4.148.0</SkiaSharpViewsWPFVersion>
+        <SkiaSharpViewsWPFVersion Condition="'$(TargetFramework)' == 'net8.0-windows10.0.19041.0'">3.119.0</SkiaSharpViewsWPFVersion>
 
     </PropertyGroup>
 
@@ -51,14 +54,14 @@
     </ItemGroup>
     <ItemGroup Condition="'$(TargetFramework)' != 'net462'">
         <PackageReference Include="OpenTK" Version="4.9.4" NoWarn="NU1701" />
-        <PackageReference Include="OpenTK.GLWpfControl" Version="4.3.3" />
+        <PackageReference Include="OpenTK.GLWpfControl" Version="$(OpenTKGLWpfControlVersion)" />
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0">
+        <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.300">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="SkiaSharp.Views.WPF" Version="3.119.0" />
+        <PackageReference Include="SkiaSharp.Views.WPF" Version="$(SkiaSharpViewsWPFVersion)" />
         <ProjectReference Include="..\..\ScottPlot5\ScottPlot.csproj" />
     </ItemGroup>
 

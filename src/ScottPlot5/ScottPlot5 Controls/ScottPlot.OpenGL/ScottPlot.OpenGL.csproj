@@ -45,7 +45,7 @@
 
     <!-- Package dependencies -->
     <ItemGroup>
-        <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0">
+        <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.300">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
@@ -56,7 +56,7 @@
         <PackageReference Include="OpenTK" Version="3.3.1" NoWarn="NU1701" />
     </ItemGroup>
     <ItemGroup Condition="'$(TargetFramework)' != 'net462'">
-        <PackageReference Include="OpenTK" Version="4.3.0" NoWarn="NU1701" />
+        <PackageReference Include="OpenTK" Version="4.9.4" NoWarn="NU1701" />
     </ItemGroup>
 
 </Project>

@@ -83,7 +83,7 @@ internal class ReadOnlyListExtensionsTests
         IReadOnlyList<int> view = TakeView(source, 2);
 
         Assert.That(view.Count, Is.EqualTo(2));
-        Assert.Throws<ArgumentOutOfRangeException>(() => _ = view[2]);
+        AssertThrows<ArgumentOutOfRangeException>(() => _ = view[2]);
     }
 
     private static IReadOnlyList<TOutput> SelectView<TInput, TOutput>(

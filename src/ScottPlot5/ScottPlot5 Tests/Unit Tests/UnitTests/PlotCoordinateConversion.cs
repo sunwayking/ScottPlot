@@ -78,7 +78,7 @@ internal class PlotCoordinateConversion
         double top = yCoordMax - (yPx - radius) * heightCoord / heightPx;
         double bottom = yCoordMax - (yPx + radius) * heightCoord / heightPx;
 
-        Assert.Multiple(() =>
+        AssertMultiple(() =>
         {
             Assert.That(rect1.Left, Is.EqualTo(left), "rect1 left");
             Assert.That(rect1.Right, Is.EqualTo(right), "rect1 right");
@@ -114,7 +114,7 @@ internal class PlotCoordinateConversion
         Coordinates leftBotCoords = plot.GetCoordinates(xPx - radius, yPx + radius);
         CoordinateRect rect = plot.GetCoordinateRect(xPx, yPx, radius);
 
-        Assert.Multiple(() =>
+        AssertMultiple(() =>
         {
             Assert.That(rect.Left, Is.EqualTo(leftBotCoords.X), "left");
             Assert.That(rect.Right, Is.EqualTo(rightTopCoords.X), "right");
@@ -155,7 +155,7 @@ internal class PlotCoordinateConversion
 
         CoordinateRect rect = plot.GetCoordinateRect(coords, (float)radius);
 
-        Assert.Multiple(() =>
+        AssertMultiple(() =>
         {
             Assert.That(rect.Left, Is.EqualTo(coords.X - radiusXCoord), "left");
             Assert.That(rect.Right, Is.EqualTo(coords.X + radiusXCoord), "right");

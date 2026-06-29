@@ -209,7 +209,7 @@ internal class ScatterDataTests
 
             IReadOnlyList<Coordinates> points = source.GetScatterPoints();
 
-            Assert.Multiple(() =>
+            AssertMultiple(() =>
             {
                 Assert.That(points.Count, Is.EqualTo(3), source.GetType().Name);
                 Assert.That(points.Select(x => x.X).ToArray(), Is.EqualTo(new[] { 20.0, 30.0, 40.0 }), source.GetType().Name);
@@ -228,7 +228,7 @@ internal class ScatterDataTests
 
             AxisLimits limits = source.GetLimits();
 
-            Assert.Multiple(() =>
+            AssertMultiple(() =>
             {
                 Assert.That(limits.Left, Is.EqualTo(20), source.GetType().Name);
                 Assert.That(limits.Right, Is.EqualTo(40), source.GetType().Name);
@@ -248,7 +248,7 @@ internal class ScatterDataTests
 
             IReadOnlyList<Coordinates> points = source.GetScatterPoints();
 
-            Assert.Multiple(() =>
+            AssertMultiple(() =>
             {
                 Assert.That(points.Count, Is.EqualTo(3), source.GetType().Name);
                 Assert.That(points.Select(x => x.X).ToArray(), Is.EqualTo(new[] { 10.0, 20.0, 30.0 }), source.GetType().Name);
@@ -266,7 +266,7 @@ internal class ScatterDataTests
 
         IReadOnlyList<Coordinates> points = source.GetScatterPoints();
 
-        Assert.Multiple(() =>
+        AssertMultiple(() =>
         {
             Assert.That(points.Count, Is.EqualTo(2));
             Assert.That(points.Select(x => x.X).ToArray(), Is.EqualTo(new[] { 1.0, 2.0 }));

@@ -32,7 +32,7 @@ internal class NumericConversionTests
     [Test]
     public void Test_TypeSpecificFunction_Add()
     {
-        Assert.Multiple(() =>
+        AssertMultiple(() =>
         {
             Assert.That(NumericConversion.CreateAddFunction<double>().Invoke(42, 69), Is.EqualTo(111));
             Assert.That(NumericConversion.CreateAddFunction<float>().Invoke(42, 69), Is.EqualTo(111));
@@ -44,7 +44,7 @@ internal class NumericConversionTests
     [Test]
     public void Test_TypeSpecificFunction_Multiply()
     {
-        Assert.Multiple(() =>
+        AssertMultiple(() =>
         {
             Assert.That(NumericConversion.CreateMultFunction<double>().Invoke(42, 69), Is.EqualTo(2898));
             Assert.That(NumericConversion.CreateMultFunction<float>().Invoke(42, 69), Is.EqualTo(2898));
@@ -56,7 +56,7 @@ internal class NumericConversionTests
     [Test]
     public void Test_TypeSpecificFunction_Subtract()
     {
-        Assert.Multiple(() =>
+        AssertMultiple(() =>
         {
             Assert.That(NumericConversion.CreateSubtractFunction<double>().Invoke(111, 69), Is.EqualTo(42));
             Assert.That(NumericConversion.CreateSubtractFunction<float>().Invoke(111, 69), Is.EqualTo(42));
@@ -68,7 +68,7 @@ internal class NumericConversionTests
     [Test]
     public void Test_TypeSpecificFunction_LessThanOrEqual()
     {
-        Assert.Multiple(() =>
+        AssertMultiple(() =>
         {
             Assert.That(NumericConversion.CreateLessThanOrEqualFunction<double>().Invoke(111, 69), Is.False);
             Assert.That(NumericConversion.CreateLessThanOrEqualFunction<double>().Invoke(69, 69), Is.True);

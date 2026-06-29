@@ -138,7 +138,7 @@ internal class LayoutTests
         myPlot.SaveTestImage(600, 400, "3");
         byte[] bytesRestored = myPlot.GetImageBytes(600, 400);
 
-        Assert.Multiple(() =>
+        AssertMultiple(() =>
         {
             Assert.That(bytesFrameless, Is.Not.EqualTo(bytesOriginal));
             Assert.That(bytesRestored, Is.EqualTo(bytesOriginal));

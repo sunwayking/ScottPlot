@@ -57,7 +57,7 @@ internal class DataSourceUtilitiesTests
         Assert.That(GenericComparer<int>.Default, Is.EqualTo(Comparer<int>.Default));
         Assert.That(GenericComparer<Coordinates>.Default, Is.EqualTo(BinarySearchComparer.Instance));
         Assert.That(GenericComparer<ComparableStruct>.Default, Is.EqualTo(Comparer<ComparableStruct>.Default));
-        Assert.Throws<TypeInitializationException>(() => _ = GenericComparer<NonComparableClass>.Default);
+        AssertThrows<TypeInitializationException>(() => _ = GenericComparer<NonComparableClass>.Default);
     }
 
     private record ComparableStruct(int ID) : IComparable<ComparableStruct>

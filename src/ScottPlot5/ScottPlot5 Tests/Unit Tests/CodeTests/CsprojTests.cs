@@ -68,6 +68,8 @@ internal class CsprojTests
                     continue;
 
                 string version = line.Split("Version=")[1].Split('"')[1];
+                if (version.StartsWith('$'))
+                    continue;
 
                 if (versionsByFile.ContainsKey(file))
                 {
@@ -196,7 +198,7 @@ internal class CsprojTests
         // https://github.com/ScottPlot/ScottPlot/issues/4705
 
         string packageName = "FluentAssertions";
-        string packageVersion = "[6.12.0]";
+        string packageVersion = "[8.10.0]";
 
         foreach ((string file, string[] lines) in NugetProjectFileContents)
         {
