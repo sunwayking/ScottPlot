@@ -9,6 +9,7 @@ using SkiaSharp;
 
 using Controls = Avalonia.Controls;
 using Avalonia.Interactivity;
+using System.Collections.Generic;
 using System.Threading;
 
 namespace ScottPlot.Avalonia;
@@ -27,10 +28,29 @@ public class AvaPlot : Controls.Control, IPlotControl
     /// </summary>
     public bool HandleMouseWheelEvent { get; set; } = true;
 
+    /// <summary>
+    /// Prevent pointer press, move, and release events from bubbling to parent controls.
+    /// This is disabled by default because applications often subscribe to AvaPlot pointer events.
+    /// </summary>
+    public bool HandlePointerEvents { get; set; } = false;
+
+    /// <summary>
+    /// Enables Avalonia touch gestures such as pinch zoom, touch double-tap autoscale, and long-press context menus.
+    /// </summary>
+    public bool EnableTouchGestures { get; set; } = true;
+
+    /// <summary>
+    /// Prevent handled touch gesture events from bubbling to parent controls.
+    /// </summary>
+    public bool HandleTouchGestureEvents { get; set; } = true;
+
     public float DisplayScale { get; set; }
 
     private int RefreshQueued = 0;
     private long RenderVersion = 0;
+    private double PreviousPinchScale = 1;
+    private readonly HashSet<int> ActiveTouchPointers = new();
+    private bool SuppressTouchHolding = false;
 
     public AvaPlot()
     {
@@ -41,6 +61,10 @@ public class AvaPlot : Controls.Control, IPlotControl
         UserInputProcessor = new(this);
         Menu = new AvaPlotMenu(this);
         Focusable = true; // Required for keyboard events
+        InputElement.SetIsHoldingEnabled(this, true);
+        GestureRecognizers.Add(new PinchGestureRecognizer());
+        Pinch += OnPinch;
+        PinchEnded += OnPinchEnded;
         Refresh();
     }
 
@@ -133,10 +157,13 @@ public class AvaPlot : Controls.Control, IPlotControl
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
+        Focus();
+        TrackTouchPointer(e);
         Pixel pixel = e.ToPixel(this);
         PointerUpdateKind kind = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
         UserInputProcessor.ProcessMouseDown(pixel, kind, e.KeyModifiers);
         e.Pointer.Capture(this);
+        e.Handled = e.Handled || HandlePointerEvents;
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -145,13 +172,16 @@ public class AvaPlot : Controls.Control, IPlotControl
         PointerUpdateKind kind = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
         UserInputProcessor.ProcessMouseUp(pixel, kind, e.KeyModifiers);
 
+        UntrackTouchPointer(e);
         e.Pointer.Capture(null);
+        e.Handled = e.Handled || HandlePointerEvents;
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         Pixel pixel = e.ToPixel(this);
         UserInputProcessor.ProcessMouseMove(pixel, e.KeyModifiers);
+        e.Handled = e.Handled || HandlePointerEvents;
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
@@ -165,6 +195,127 @@ public class AvaPlot : Controls.Control, IPlotControl
         }
 
         e.Handled = HandleMouseWheelEvent;
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        UntrackTouchPointer(e.Pointer);
+        UserInputProcessor.ProcessLostFocus();
+    }
+
+    protected override void OnDoubleTapped(TappedEventArgs e)
+    {
+        base.OnDoubleTapped(e);
+
+        if (!EnableTouchGestures || !UserInputProcessor.IsEnabled || !e.Pointer.Type.IsTouchOrPen())
+            return;
+
+        Pixel pixel = e.ToPixel(this);
+        Plot? plot = this.GetPlotAtPixel(pixel);
+        if (plot is null)
+            return;
+
+        Interactivity.MouseAxisManipulation.AutoScale(plot, pixel, false);
+        Refresh();
+        e.Handled = e.Handled || HandleTouchGestureEvents;
+    }
+
+    protected override void OnHolding(HoldingRoutedEventArgs e)
+    {
+        base.OnHolding(e);
+
+        if (!EnableTouchGestures || !UserInputProcessor.IsEnabled || !e.PointerType.IsTouchOrPen())
+            return;
+
+        if (e.HoldingState != HoldingState.Started)
+            return;
+
+        if (SuppressTouchHolding)
+        {
+            e.Handled = e.Handled || HandleTouchGestureEvents;
+            return;
+        }
+
+        ShowContextMenu(e.Position.ToPixel());
+        e.Handled = e.Handled || HandleTouchGestureEvents;
+    }
+
+    private void OnPinch(object? sender, PinchEventArgs e)
+    {
+        if (!EnableTouchGestures || !UserInputProcessor.IsEnabled)
+            return;
+
+        SuppressTouchHolding = true;
+
+        if (e.Scale <= 0 || double.IsNaN(e.Scale) || double.IsInfinity(e.Scale))
+        {
+            e.Handled = e.Handled || HandleTouchGestureEvents;
+            return;
+        }
+
+        double scale = e.Scale / PreviousPinchScale;
+        PreviousPinchScale = e.Scale;
+
+        if (scale <= 0 || double.IsNaN(scale) || double.IsInfinity(scale))
+        {
+            e.Handled = e.Handled || HandleTouchGestureEvents;
+            return;
+        }
+
+        Pixel pixel = e.ScaleOrigin.ToPixel();
+        Plot? plot = this.GetPlotAtPixel(pixel);
+        if (plot is null)
+            return;
+
+        Interactivity.MouseAxisManipulation.MouseWheelZoom(plot, scale, scale, pixel, false);
+        Refresh();
+        e.Handled = e.Handled || HandleTouchGestureEvents;
+    }
+
+    private void OnPinchEnded(object? sender, PinchEndedEventArgs e)
+    {
+        ResetPinchState();
+        e.Handled = e.Handled || HandleTouchGestureEvents;
+    }
+
+    private void TrackTouchPointer(PointerEventArgs e)
+    {
+        if (e.Pointer.Type.IsTouchOrPen())
+        {
+            ActiveTouchPointers.Add(e.Pointer.Id);
+            SuppressTouchHolding |= ActiveTouchPointers.Count > 1;
+        }
+    }
+
+    private void UntrackTouchPointer(PointerEventArgs e)
+    {
+        UntrackTouchPointer(e.Pointer);
+    }
+
+    private void UntrackTouchPointer(IPointer pointer)
+    {
+        if (pointer.Type.IsTouchOrPen())
+        {
+            ActiveTouchPointers.Remove(pointer.Id);
+        }
+
+        if (ActiveTouchPointers.Count == 0)
+        {
+            ResetTouchGestureState();
+        }
+    }
+
+    private void ResetTouchGestureState()
+    {
+        ActiveTouchPointers.Clear();
+        ResetPinchState();
+        SuppressTouchHolding = false;
+    }
+
+    private void ResetPinchState()
+    {
+        PreviousPinchScale = 1;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

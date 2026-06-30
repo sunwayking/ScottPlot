@@ -1,5 +1,7 @@
-## ScottPlot 5.1.60
+## ScottPlot 5.1.61
 _Not yet published..._
+* Avalonia: Add touch gesture support for pinch zoom, touch double-tap autoscale, and touch long-press context menus.
+* Demo: Add an Avalonia Android multi-touch waveform demo.
 
 ## ScottPlot 5.1.59
 _Published on [NuGet](https://www.nuget.org/profiles/ScottPlot) on 2026-06-22_

@@ -16,6 +16,23 @@ internal static class AvaPlotExtensions
         return new Pixel(x, y);
     }
 
+    internal static Pixel ToPixel(this TappedEventArgs e, Visual visual)
+    {
+        float x = (float)e.GetPosition(visual).X;
+        float y = (float)e.GetPosition(visual).Y;
+        return new Pixel(x, y);
+    }
+
+    internal static Pixel ToPixel(this Point point)
+    {
+        return new Pixel((float)point.X, (float)point.Y);
+    }
+
+    internal static bool IsTouchOrPen(this PointerType pointerType)
+    {
+        return pointerType is PointerType.Touch or PointerType.Pen;
+    }
+
     private static void SyncModifierKeys(UserInputProcessor processor, KeyModifiers mods)
     {
         processor.KeyState.Remove(StandardKeys.Alt);
